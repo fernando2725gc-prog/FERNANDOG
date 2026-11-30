@@ -316,7 +316,30 @@
       '<button type="button" class="chip" data-rango="90">90 días</button>' +
       '<button type="button" class="chip" data-rango="365">12 meses</button></div>';
     html += "</details>";
+    html += avisoFueraDePeriodo();
     return html;
+  }
+
+  /* Una pantalla vacía que dice «no hay fruta en este período» se lee como
+     «no hay datos», y entonces alguien da por roto un sistema que está
+     lleno: el filtro nace en 30 días y una base sembrada hace dos meses
+     cae entera por fuera. Pasó de verdad. El sistema sabe que hay lotes y
+     dónde están, así que lo dice y ofrece ir a buscarlos. */
+  function avisoFueraDePeriodo() {
+    const dentro = Indicadores.filtrar(filtros).lotes.length;
+    if (dentro > 0) return "";
+    const todos = DB.all("lotes");
+    if (!todos.length) return "";
+
+    const fechas = todos.map(function (l) { return l.fecha; }).filter(Boolean).sort();
+    const ultima = fechas[fechas.length - 1];
+    const dias = Math.round((Date.parse(DB.hoy()) - Date.parse(ultima)) / 86400000);
+
+    return '<p class="aviso-inline"><strong>Hay ' + nf(todos.length) +
+      " lotes en el sistema, pero ninguno en el período que estás mirando.</strong> " +
+      "El último llegó el " + UI.fechaLarga(ultima) +
+      (dias > 0 ? ", hace " + nf(dias) + " días" : "") + ". " +
+      '<button type="button" class="enlace" data-rango="365">Ver los últimos 12 meses</button></p>';
   }
 
   /* Lo que el resumen del plegable tiene que decir es si hay algo filtrado,

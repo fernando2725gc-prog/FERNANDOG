@@ -214,6 +214,14 @@
     ].filter(function (m) { return m.roles === "*" || m.roles.indexOf(usuario.rol) !== -1; });
   }
 
+  /* Qué versión está cargada. Sin esto, «me falta tal cosa» no se puede
+     distinguir de «tu navegador guardó la de hace tres semanas». */
+  function selloHTML() {
+    const s = typeof window !== "undefined" ? window.ACOPIA_SELLO : null;
+    if (!s || !s.fecha) return "";
+    return "<br>" + esc(s.fecha) + (s.commit ? " · " + esc(s.commit) : "");
+  }
+
   function ir(v) {
     /* Las cuentas y las solicitudes se piden al servidor y se guardaban en
        memoria la primera vez. Para la lista de usuarios daba igual, pero la
@@ -4069,7 +4077,7 @@
             ? "Base de datos propia. Se instala en el celular y abre sin señal."
             : "Almacén del artefacto. Para instalarlo en el celular hace falta publicarlo como sitio.")
         : "Sin conexión con el portal externo.") + "</p>" +
-      "<p class='tenue'>v4.0 · prototipo TIC</p></div></aside>";
+      "<p class='tenue'>v4.0 · prototipo TIC" + selloHTML() + "</p></div></aside>";
 
     html += '<div class="principal"><header class="barra">' +
       '<button class="menu-btn" id="btnMenu" aria-label="Abrir menú" aria-expanded="false">' + UI.icono("menu") + '</button>' +

@@ -23,6 +23,18 @@ const SALIDA = path.join(RAIZ, "dist", "acopia.html");
 /* El orden importa: auth y db no dependen de nadie; indicadores necesita db;
    ui es transversal; las dos aplicaciones van al final, y el enrutador
    después de las dos, porque las monta. */
+/* Fecha de compilación y commit, si hay git. Sin git no se cae: devuelve
+   solo la fecha, que ya distingue una copia vieja de una nueva. */
+function sello() {
+  const fecha = new Date().toISOString().slice(0, 10);
+  let commit = "";
+  try {
+    commit = require("child_process")
+      .execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+  } catch (e) { commit = ""; }
+  return { fecha: fecha, commit: commit };
+}
+
 const GUION = [
   "core/nube-config.js",
   "core/nube.js",
@@ -99,6 +111,13 @@ const partes = [];
    página sale con acentos rotos. El anfitrión del artefacto añade el suyo,
    pero el archivo tiene que sostenerse solo. */
 partes.push('<meta charset="utf-8">');
+
+/* Sello de compilación. Hasta ahora el pie decía «v4.0» y nada más, así que
+   cuando alguien reportaba «me falta tal cosa» no había forma de saber si
+   estaba viendo lo último o una copia guardada en su navegador de hace tres
+   semanas. Con la fecha y el commit a la vista, esa pregunta se contesta
+   mirando, en vez de adivinando. */
+partes.push('<script>window.ACOPIA_SELLO=' + JSON.stringify(sello()) + ';</script>');
 /* Instalable en el celular: con esto, «Añadir a pantalla de inicio» deja un
    icono propio y la app abre a pantalla completa, sin barra de navegador.
    El manifiesto y los iconos viajan como archivos sueltos junto a la

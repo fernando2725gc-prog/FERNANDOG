@@ -96,10 +96,31 @@
   --radio: 8px;
   --radio-chico: 6px;
   --lateral-ancho: 252px;
+
+  /* Los controles del navegador —el desplegable, el selector de fecha, la
+     barra de scroll— no los pinta el CSS: los pinta el sistema operativo,
+     y en un equipo en modo oscuro salían negros encima de una pantalla
+     clara. Decirlo aquí es lo que hace que el tema claro sea de verdad
+     claro y no claro a medias. */
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-tema="oscuro"] { color-scheme: dark; }
+
+/* ---- el tema oscuro, solo si alguien lo pide a mano ----
+
+   Seguía al sistema operativo, y eso hacía la aplicación impredecible: la
+   misma pantalla salía clara en un computador y oscura en el teléfono de
+   al lado, sin que nadie hubiera tocado nada. Para una herramienta que se
+   proyecta en una reunión, se imprime y se enseña en una defensa, eso es
+   un problema: no se puede preparar una captura si el color depende de la
+   máquina donde se abra.
+
+   El tema claro pasa a ser EL tema. El oscuro no se tira —está escrito y
+   validado, y a quien trabaja de noche le sirve— pero solo aparece si se
+   le marca el documento con `data-tema="oscuro"`, que es una decisión de
+   una persona y no del sistema operativo. */
+:root[data-tema="oscuro"] {
     --verde: #7cc0a8;
     --verde-claro: #9ad4bd;
     --verde-suave: #1d2e29;
@@ -140,7 +161,6 @@
     --lateral-activo: rgba(255, 255, 255, .08);
     --lateral-borde: rgba(255, 255, 255, .06);
     --lateral-marca: #5fb391;
-  }
 }
 
 * { box-sizing: border-box; }

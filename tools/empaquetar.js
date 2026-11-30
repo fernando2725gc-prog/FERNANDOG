@@ -104,7 +104,7 @@ partes.push('<meta charset="utf-8">');
    El manifiesto y los iconos viajan como archivos sueltos junto a la
    página; no pueden ir dentro del HTML. */
 partes.push('<link rel="manifest" href="manifest.json">');
-partes.push('<meta name="theme-color" content="#14313f">');
+partes.push('<meta name="theme-color" content="#17332e">');
 partes.push('<link rel="apple-touch-icon" href="pwa/icono-192.png">');
 partes.push('<meta name="apple-mobile-web-app-capable" content="yes">');
 partes.push('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">');

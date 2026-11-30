@@ -3076,10 +3076,17 @@
           esc(x.proveedorId) + '">Calificar</button>'; } }
     ]), filas, {});
 
-    html += '<p class="nota-info">Las tres últimas columnas —documentación, servicio y ' +
-      "riesgo— son las que califica Supervisión. Mientras estén vacías, el puntaje se " +
-      "calcula sobre el " + nf(filas[0].pesoEvaluado) + "% del peso y nadie queda " +
-      "homologado del todo.</p>";
+    /* La nota del pie solo tiene sentido si falta algo por calificar. Con
+       todo lleno decía «mientras estén vacías» debajo de una tabla llena,
+       que es peor que no decir nada: contradice lo que se está viendo. */
+    const sinCalificar = filas.filter(function (x) { return x.pesoEvaluado < x.pesoTotal; });
+    if (sinCalificar.length) {
+      html += '<p class="nota-info">Las tres últimas columnas —documentación, servicio y ' +
+        "riesgo— son las que califica Supervisión. A <strong>" + nf(sinCalificar.length) +
+        (sinCalificar.length === 1 ? "</strong> proveedor le falta" : "</strong> proveedores les falta") +
+        " esa calificación, así que su puntaje sale sobre una parte del peso y no quedan " +
+        "homologados del todo.</p>";
+    }
 
     return html + "</section>";
   }

@@ -449,11 +449,11 @@ const DB = (function () {
 
   function proveedoresBase() {
     return [
-      { id: "pv_01", codigo: "PRV-001", nombre: "Finca La Esperanza", documento: "0991234567001", contacto: "Marta Cedeño", telefono: "0985551201", email: "laesperanza@correo.com", zona: "Pichincha", activo: true, fechaAlta: diasAtras(400) },
-      { id: "pv_02", codigo: "PRV-002", nombre: "Agrícola El Progreso", documento: "0992345678001", contacto: "Luis Vera", telefono: "0985551202", email: "elprogreso@correo.com", zona: "Tungurahua", activo: true, fechaAlta: diasAtras(370) },
-      { id: "pv_03", codigo: "PRV-003", nombre: "Hacienda San Miguel", documento: "0993456789001", contacto: "Ana Rueda", telefono: "0985551203", email: "sanmiguel@correo.com", zona: "Santo Domingo", activo: true, fechaAlta: diasAtras(310) },
-      { id: "pv_04", codigo: "PRV-004", nombre: "Cooperativa Frutos del Sur", documento: "0994567890001", contacto: "Jorge Loor", telefono: "0985551204", email: "frutosdelsur@correo.com", zona: "Imbabura", activo: true, fechaAlta: diasAtras(240) },
-      { id: "pv_05", codigo: "PRV-005", nombre: "Predio Santa Rosa", documento: "0995678901001", contacto: "Elena Bravo", telefono: "0985551205", email: "santarosa@correo.com", zona: "Cotopaxi", activo: true, fechaAlta: diasAtras(180) },
+      { id: "pv_01", codigo: "PRV-001", nombre: "Finca La Esperanza", documento: "0991234567001", contacto: "Marta Cedeño", telefono: "0985551201", email: "laesperanza@correo.com", zona: "Pichincha", activo: true, fechaAlta: diasAtras(400), calificaciones: { documentacion: 5, servicio: 5, riesgo: 4 }, calificadoPor: "us_06", calificado: diasAtras(40) },
+      { id: "pv_02", codigo: "PRV-002", nombre: "Agrícola El Progreso", documento: "0992345678001", contacto: "Luis Vera", telefono: "0985551202", email: "elprogreso@correo.com", zona: "Tungurahua", activo: true, fechaAlta: diasAtras(370), calificaciones: { documentacion: 3, servicio: 3, riesgo: 3 }, calificadoPor: "us_06", calificado: diasAtras(55) },
+      { id: "pv_03", codigo: "PRV-003", nombre: "Hacienda San Miguel", documento: "0993456789001", contacto: "Ana Rueda", telefono: "0985551203", email: "sanmiguel@correo.com", zona: "Santo Domingo", activo: true, fechaAlta: diasAtras(310), calificaciones: { documentacion: 4, servicio: 2, riesgo: 4 }, calificadoPor: "us_06", calificado: diasAtras(48) },
+      { id: "pv_04", codigo: "PRV-004", nombre: "Cooperativa Frutos del Sur", documento: "0994567890001", contacto: "Jorge Loor", telefono: "0985551204", email: "frutosdelsur@correo.com", zona: "Imbabura", activo: true, fechaAlta: diasAtras(240), calificaciones: { documentacion: 4, servicio: 5, riesgo: 3 }, calificadoPor: "us_06", calificado: diasAtras(35) },
+      { id: "pv_05", codigo: "PRV-005", nombre: "Predio Santa Rosa", documento: "0995678901001", contacto: "Elena Bravo", telefono: "0985551205", email: "santarosa@correo.com", zona: "Cotopaxi", activo: true, fechaAlta: diasAtras(180), calificaciones: { documentacion: 2, servicio: 2, riesgo: 1 }, calificadoPor: "us_06", calificado: diasAtras(62) },
       { id: "pv_06", codigo: "PRV-006", nombre: "Agroexport Valle Verde", documento: "0996789012001", contacto: "Pedro Zambrano", telefono: "0985551206", email: "valleverde@correo.com", zona: "Pichincha", activo: false, fechaAlta: diasAtras(520) }
     ];
   }

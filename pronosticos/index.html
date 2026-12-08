@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pronóstico de partidos</title>
+<meta name="claude:search" content="Aplicación para predecir resultados deportivos a partir de partidos anteriores. Se eligen dos equipos y muestra probabilidades de victoria, empate y derrota, marcador esperado, marcadores más probables y mercados como más de 2.5 goles, con un modelo de Poisson para fútbol y uno de margen de puntos para baloncesto. Tiene aspecto de marcador de estadio sobre césped, tabla de clasificación, importación CSV y prueba de acierto histórico.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: analítico y deportivo, claro como la página de estadísticas de un diario.
+   IDEA: el marcador electrónico de un estadio, encendido sobre el césped.
+   PICTURE: tablero oscuro con dígitos amarillos y barra 1·X·2, sobre franjas de césped.
+   COLOUR and TYPE: verde césped dominante, blanco, amarillo de marcador como acento; Barlow Condensed + Inter.
+   LAYOUT: banda verde con selector y marcador; debajo detalle, equipos, datos y clasificación. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c130f);--ink:light-dark(#11201a,#e7efe9);--mut:light-dark(#566a60,#9bb0a4);--line:light-dark(#dce6df,#24342b);--card:light-dark(#f3f7f4,#131e18);--grass:#1d7a3e;--grass2:#196d37;--acc:#ffd23f;--board:#0a1710;--away:#9fd8b2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:32px;margin-bottom:14px}h3{font-size:22px;margin-bottom:8px}
+.hero{background:repeating-linear-gradient(90deg,var(--grass) 0 90px,var(--grass2) 90px 180px);color:#fff}
+.hero p{margin:6px 0 0;opacity:.9;max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(20px,3vw,40px);margin-top:22px;align-items:stretch}
+.ctl{display:grid;gap:12px;align-content:start}
+label{font-size:14px;font-weight:500;display:block;margin-bottom:4px}
+select,input,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hero select{border-color:transparent}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:0;background:var(--grass);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:flex;background:rgba(0,0,0,.25);border-radius:10px;padding:4px;gap:4px}
+.seg label{flex:1;margin:0;position:relative}.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:7px;cursor:pointer;font-weight:600}
+.seg input:checked+span{background:#fff;color:var(--grass)}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end}
+.vs button{padding:8px 12px;background:rgba(0,0,0,.25)}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px}.chk input{width:22px;min-height:22px}
+.board{background:var(--board);border-radius:16px;padding:clamp(16px,2.5vw,28px);box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);display:grid;gap:18px}
+.teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;text-align:center}
+.tn{font-family:"Barlow Condensed";font-size:clamp(20px,3vw,28px);overflow-wrap:anywhere}
+.xg{font-family:"Barlow Condensed";font-weight:700;color:var(--acc);font-size:clamp(44px,8vw,84px);line-height:1;white-space:nowrap;text-shadow:0 0 18px rgba(255,210,63,.35)}
+.sub{font-size:13px;color:#b8cbbf}
+.probs{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:10px;text-align:center}
+.probs b{display:block;font-family:"Barlow Condensed";font-size:clamp(32px,5vw,48px);line-height:1}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#20342a}
+.bar i{display:block;transition:width .5s}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(20px,3vw,36px)}
+.card{background:var(--card);border-radius:14px;padding:clamp(16px,2vw,24px)}
+.hm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;font-size:13px;text-align:center}
+.hm div{padding:8px 0;border-radius:4px;font-variant-numeric:tabular-nums}
+.hm .hd{color:var(--mut);font-weight:600}
+.rows{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.meter{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--grass)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;font-weight:600}
+.form{display:flex;gap:4px}.form span{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
+.W{background:#1d7a3e}.D{background:#8a9a90}.L{background:#c2412d}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+@media(max-width:700px){.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add button{grid-column:1/-1}.top{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td button{min-height:36px;padding:4px 10px;background:transparent;color:var(--mut);border:1px solid var(--line)}
+.scroll{overflow-x:auto;max-height:480px;overflow-y:auto}
+.msg{min-height:1.4em;font-size:14px;margin:8px 0 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.stats{display:flex;flex-wrap:wrap;gap:24px}.stats b{display:block;font-family:"Barlow Condensed";font-size:40px;line-height:1;color:var(--grass)}
+:root[data-theme=dark] .stats b{color:var(--away)}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .stats b{color:var(--away)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+  <h1>Pronóstico de partidos</h1>
+  <p>Elige dos equipos y el modelo estima el resultado a partir de los partidos que hayas cargado.</p>
+  <div class="top">
+    <div class="ctl">
+      <div class="seg" role="radiogroup" aria-label="Deporte">
+        <label><input type="radio" name="sp" value="goles" id="spG"><span>Fútbol · goles</span></label>
+        <label><input type="radio" name="sp" value="puntos" id="spP"><span>Baloncesto · puntos</span></label>
+      </div>
+      <div class="vs">
+        <div><label for="selH">Local</label><select id="selH"></select></div>
+        <button id="swap" type="button" aria-label="Intercambiar equipos" title="Intercambiar">⇄</button>
+        <div><label for="selA">Visitante</label><select id="selA"></select></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="neutral"> Campo neutral (sin ventaja de local)</label>
+      <p class="sub" id="basis" style="color:#e3efe7;font-size:14px;margin:0"></p>
+    </div>
+    <div class="board" aria-live="polite">
+      <div class="teams"><div class="tn" id="bH"></div><div><div class="xg" id="bXG">–</div><div class="sub" id="bXGl">marcador esperado</div></div><div class="tn" id="bA"></div></div>
+      <div class="probs" id="bP"></div>
+      <div class="bar" id="bBar"></div>
+    </div>
+  </div>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap grid2">
+  <div class="card" id="detA"></div>
+  <div class="card" id="detB"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2" id="teamCards"></div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+  <h2>Partidos cargados</h2>
+  <form class="add" id="addF" autocomplete="off">
+    <div><label for="fH">Local</label><input id="fH" list="tl" required></div>
+    <div><label for="fA">Visitante</label><input id="fA" list="tl" required></div>
+    <div><label for="fHS">Marcador L</label><input id="fHS" type="number" min="0" step="1" inputmode="numeric" required></div>
+    <div><label for="fAS">Marcador V</label><input id="fAS" type="number" min="0" step="1" inputmode="numeric" required></div>
+    <button type="submit">Añadir</button>
+  </form>
+  <datalist id="tl"></datalist>
+  <p class="msg" id="msg" role="status"></p>
+  <div class="grid2" style="margin-top:10px">
+    <div>
+      <h3>Resultados (más recientes primero)</h3>
+      <div class="scroll"><table><thead><tr><th>#</th><th>Partido</th><th class="n">Marcador</th><th></th></tr></thead><tbody id="mt"></tbody></table></div>
+      <div class="tools"><button type="button" class="ghost" id="undo" hidden>Deshacer borrado</button><button type="button" class="ghost" id="reset">Restaurar ejemplo</button><button type="button" class="ghost" id="clear">Vaciar</button></div>
+      <p class="note" id="sampleNote">Los equipos y resultados de ejemplo son ficticios. Sustitúyelos por los de tu liga.</p>
+    </div>
+    <div>
+      <h3>Clasificación</h3>
+      <div class="scroll"><table class="stack" id="st"></table></div>
+    </div>
+  </div>
+  <details style="margin-top:18px">
+    <summary>Importar o exportar CSV</summary>
+    <p class="note" style="margin-top:0">Una línea por partido, en orden cronológico: <code>Local,Visitante,MarcadorL,MarcadorV</code> (también vale <code>;</code> o tabulador).</p>
+    <textarea id="csv" rows="7" placeholder="Club Ribera,Unión Puerto,2,1"></textarea>
+    <div class="tools"><button type="button" id="impAdd">Añadir al final</button><button type="button" class="ghost" id="impRep">Reemplazar todo</button><button type="button" class="ghost" id="exp">Copiar datos actuales</button></div>
+  </details>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>¿Qué tan bien acierta el modelo?</h2>
+  <p style="max-width:70ch;margin-top:0">Prueba hacia adelante: cada partido se predice usando solo los anteriores, y se compara con lo que pasó.</p>
+  <div class="stats" id="bt"></div>
+  <p class="note">Las probabilidades son estimaciones estadísticas basadas en resultados pasados; no consideran lesiones, alineaciones ni motivación, y no garantizan ningún resultado.</p>
+</div></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=p=>(p*100).toFixed(p<0.1&&p>0?1:0)+'%';
+const KEY='pronostico-v1';
+
+// ---------- datos de ejemplo (ficticios, generados con semilla fija) ----------
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function sample(){
+  const r=rng(42),pois=l=>{let L=Math.exp(-l),k=0,p=1;do{k++;p*=r()}while(p>L);return k-1},
+    gauss=()=>Math.sqrt(-2*Math.log(r()||1e-9))*Math.cos(2*Math.PI*r());
+  const F=[['Club Ribera',1.35,.75],['Unión Puerto',1.2,.85],['Deportivo Sierra',1.1,.95],['Racing Valle',1.0,1.0],['Atlético Mirador',.95,1.05],['Sporting Lago',.9,1.1],['Halcones del Norte',.85,1.2],['CD Altamira',.75,1.25]];
+  const B=[['Toros',1.07,.95],['Cóndores',1.05,.97],['Linces',1.02,1.0],['Tiburones',1.0,1.0],['Pumas',.99,1.02],['Águilas',.97,1.03],['Coyotes',.95,1.05],['Delfines',.93,1.07]];
+  const sched=n=>{const o=[];for(let k=0;k<2;k++)for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(i!==j&&((i+j)%2===k))o.push([i,j]);for(let i=o.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[o[i],o[j]]=[o[j],o[i]]}return o};
+  const goles=sched(8).map(([i,j])=>({h:F[i][0],a:F[j][0],hs:pois(1.5*F[i][1]*F[j][2]),as:pois(1.15*F[j][1]*F[i][2])}));
+  const puntos=sched(8).map(([i,j])=>{let hs=Math.round(112*B[i][1]*B[j][2]+gauss()*9),as=Math.round(109*B[j][1]*B[i][2]+gauss()*9);if(hs===as)hs++;return{h:B[i][0],a:B[j][0],hs,as}});
+  return{goles,puntos};
+}
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.data){const d=sample();S={sp:'goles',data:d,sel:{goles:['Club Ribera','Unión Puerto'],puntos:['Toros','Cóndores']},neutral:false,sampleOn:{goles:true,puntos:true}}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const ms=()=>S.data[S.sp];
+const teamsOf=m=>[...new Set(m.flatMap(x=>[x.h,x.a]))].sort((a,b)=>a.localeCompare(b,'es'));
+
+// ---------- modelo ----------
+function fit(m,sp){
+  const n=m.length;if(n<2)return null;
+  const HL=sp==='goles'?60:80,w=m.map((_,i)=>0.5**((n-1-i)/HL));
+  let W=0,H=0,A=0;m.forEach((x,i)=>{W+=w[i];H+=w[i]*x.hs;A+=w[i]*x.as});
+  const avgH=H/W,avgA=A/W,mu=(avgH+avgA)/2,K=3,T=teamsOf(m),att={},def={};
+  T.forEach(t=>{att[t]=1;def[t]=1});
+  for(let it=0;it<10;it++){
+    const na={},da={},nd={},dd={};T.forEach(t=>{na[t]=da[t]=nd[t]=dd[t]=0});
+    m.forEach((x,i)=>{const v=w[i];
+      na[x.h]+=v*x.hs;da[x.h]+=v*avgH*def[x.a];nd[x.a]+=v*x.hs;dd[x.a]+=v*avgH*att[x.h];
+      na[x.a]+=v*x.as;da[x.a]+=v*avgA*def[x.h];nd[x.h]+=v*x.as;dd[x.h]+=v*avgA*att[x.a];});
+    T.forEach(t=>{att[t]=(na[t]+K*mu)/(da[t]+K*mu);def[t]=(nd[t]+K*mu)/(dd[t]+K*mu)});
+    const ma=T.reduce((s,t)=>s+att[t],0)/T.length,md=T.reduce((s,t)=>s+def[t],0)/T.length;
+    T.forEach(t=>{att[t]/=ma;def[t]/=md});
+  }
+  let r2=0;m.forEach((x,i)=>{const e=avgH*att[x.h]*def[x.a]-avgA*att[x.a]*def[x.h];r2+=w[i]*((x.hs-x.as)-e)**2});
+  return{avgH,avgA,att,def,sd:Math.max(6,Math.sqrt(r2/W)||12),sp};
+}
+const erf=x=>{const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))};
+const Phi=z=>.5*(1+erf(z/Math.SQRT2));
+const pmf=(l,k)=>{let p=Math.exp(-l);for(let i=1;i<=k;i++)p*=l/i;return p};
+function predict(M,h,a,neutral){
+  const bH=neutral?(M.avgH+M.avgA)/2:M.avgH,bA=neutral?(M.avgH+M.avgA)/2:M.avgA;
+  const lh=bH*(M.att[h]??1)*(M.def[a]??1),la=bA*(M.att[a]??1)*(M.def[h]??1);
+  if(M.sp==='puntos'){const mg=lh-la,pH=Phi(mg/M.sd);return{lh,la,pH,pD:0,pA:1-pH,sd:M.sd}}
+  const N=10,mat=[];let pH=0,pD=0,pA=0,o25=0,btts=0;
+  for(let i=0;i<=N;i++){mat[i]=[];for(let j=0;j<=N;j++){const p=pmf(lh,i)*pmf(la,j);mat[i][j]=p;
+    if(i>j)pH+=p;else if(i===j)pD+=p;else pA+=p;if(i+j>2)o25+=p;if(i&&j)btts+=p}}
+  const t=pH+pD+pA;return{lh,la,pH:pH/t,pD:pD/t,pA:pA/t,o25:o25/t,btts:btts/t,csH:pmf(la,0),csA:pmf(lh,0),mat};
+}
+function backtest(m,sp){
+  const T=teamsOf(m).length,start=Math.max(T*2,10);let n=0,ok=0,br=0;
+  for(let i=start;i<m.length;i++){const M=fit(m.slice(0,i),sp);if(!M)continue;const x=m[i],p=predict(M,x.h,x.a,false);
+    const o=x.hs>x.as?0:x.hs===x.as?1:2,ps=[p.pH,p.pD,p.pA],pick=ps.indexOf(Math.max(...ps));
+    n++;if(pick===o)ok++;br+=ps.reduce((s,q,k)=>s+(q-(k===o?1:0))**2,0)}
+  return{n,acc:n?ok/n:0,br:n?br/n:0};
+}
+
+// ---------- vista ----------
+function form(t,m){return m.filter(x=>x.h===t||x.a===t).slice(-5).map(x=>{const f=x.h===t?x.hs:x.as,c=x.h===t?x.as:x.hs;return f>c?'W':f===c?'D':'L'})}
+function standings(m){
+  const o={};const g=t=>o[t]??={t,pj:0,w:0,d:0,l:0,f:0,c:0};
+  m.forEach(x=>{const H=g(x.h),A=g(x.a);H.pj++;A.pj++;H.f+=x.hs;H.c+=x.as;A.f+=x.as;A.c+=x.hs;
+    if(x.hs>x.as){H.w++;A.l++}else if(x.hs<x.as){A.w++;H.l++}else{H.d++;A.d++}});
+  return Object.values(o).map(r=>({...r,pts:3*r.w+r.d})).sort((a,b)=>S.sp==='goles'?(b.pts-a.pts||(b.f-b.c)-(a.f-a.c)||b.f-a.f):(b.w/b.pj-a.w/a.pj||(b.f-b.c)-(a.f-a.c)));
+}
+const LBL={W:'G',D:'E',L:'P'};
+function render(){
+  const m=ms(),T=teamsOf(m),sp=S.sp;
+  $('#spG').checked=sp==='goles';$('#spP').checked=sp==='puntos';$('#neutral').checked=S.neutral;
+  let [h,a]=S.sel[sp]||[];if(!T.includes(h))h=T[0];if(!T.includes(a)||a===h)a=T.find(t=>t!==h);S.sel[sp]=[h,a];
+  const opts=v=>T.map(t=>`<option${t===v?' selected':''}>${esc(t)}</option>`).join('');
+  $('#selH').innerHTML=opts(h);$('#selA').innerHTML=opts(a);
+  $('#tl').innerHTML=T.map(t=>`<option value="${esc(t)}">`).join('');
+  $('#sampleNote').hidden=!S.sampleOn[sp];
+  const M=fit(m,sp);
+  $('#basis').textContent=M?`Basado en ${m.length} partidos de ${T.length} equipos. Los más recientes pesan más.`:'Carga al menos 2 partidos para empezar.';
+  $('#bH').textContent=h??'—';$('#bA').textContent=a??'—';
+  if(!M||!h||!a){$('#bXG').textContent='–';$('#bP').innerHTML='';$('#bBar').innerHTML='';$('#detA').innerHTML='<h3>Sin datos suficientes</h3><p>Añade resultados abajo o pega un CSV.</p>';$('#detB').innerHTML='';$('#teamCards').innerHTML='';}
+  else{
+    const p=predict(M,h,a,S.neutral),g=sp==='goles',f=g?1:0;
+    $('#bXG').textContent=`${p.lh.toFixed(f)} – ${p.la.toFixed(f)}`;
+    $('#bXGl').textContent=g?'goles esperados':'puntos esperados';
+    const cells=[[esc(h),p.pH,'var(--acc)'],...(g?[['Empate',p.pD,'#c9d6cd']]:[]),[esc(a),p.pA,'var(--away)']];
+    $('#bP').innerHTML=cells.map(([n,v,c])=>`<div><b style="color:${c}">${pct(v)}</b><span class="sub">${n==='Empate'?n:'Gana '+n}</span></div>`).join('');
+    $('#bBar').innerHTML=cells.map(([n,v,c])=>`<i style="width:${v*100}%;background:${c}" title="${n}"></i>`).join('');
+    g?detGoals(p,h,a):detPoints(p,h,a);
+    $('#teamCards').innerHTML=[h,a].map((t,i)=>{const fm=form(t,m),r=standings(m).find(x=>x.t===t);
+      return`<div class="card"><h3>${esc(t)} <span style="font:500 14px Inter;color:var(--mut)">${i?'visitante':'local'}</span></h3>
+      <ul class="rows"><li>Últimos 5<span class="form">${fm.map(x=>`<span class="${x}" title="${x==='W'?'Ganado':x==='D'?'Empatado':'Perdido'}">${LBL[x]}</span>`).join('')||'—'}</span></li>
+      <li>Ataque (1 = promedio)<span class="num">${M.att[t].toFixed(2)}</span></li>
+      <li>Defensa (menos es mejor)<span class="num">${M.def[t].toFixed(2)}</span></li>
+      <li>Balance<span class="num">${r.w}-${r.d}-${r.l} · ${r.f}:${r.c}</span></li></ul></div>`}).join('');
+  }
+  $('#mt').innerHTML=m.map((x,i)=>[x,i]).reverse().map(([x,i])=>`<tr><td class="n">${i+1}</td><td>${esc(x.h)} – ${esc(x.a)}</td><td class="n">${x.hs} : ${x.as}</td><td><button type="button" data-del="${i}" aria-label="Borrar partido ${i+1}">Borrar</button></td></tr>`).join('')||'<tr><td colspan="4">No hay partidos.</td></tr>';
+  const st=standings(m),g=sp==='goles';
+  $('#st').innerHTML=`<thead><tr><th>Equipo</th><th class="n">PJ</th><th class="n">G</th>${g?'<th class="n">E</th>':''}<th class="n">P</th><th class="n">${g?'GF:GC':'PF:PC'}</th><th class="n">${g?'Pts':'%Vict.'}</th></tr></thead><tbody>`+
+    st.map(r=>`<tr><td>${esc(r.t)}</td><td class="n">${r.pj}</td><td class="n">${r.w}</td>${g?`<td class="n">${r.d}</td>`:''}<td class="n">${r.l}</td><td class="n">${r.f}:${r.c}</td><td class="n"><b>${g?r.pts:pct(r.w/r.pj)}</b></td></tr>`).join('')+'</tbody>';
+  const b=backtest(m,sp);
+  $('#bt').innerHTML=b.n?`<div><b>${pct(b.acc)}</b>acierto del favorito en ${b.n} partidos</div><div><b>${g?'33%':'50%'}</b>acierto eligiendo al azar</div><div><b>${b.br.toFixed(3)}</b>puntuación Brier (azar: ${g?'0.667':'0.500'}; menor es mejor)</div>`:'<p>Hacen falta más partidos para evaluar el modelo.</p>';
+  save();
+}
+function detGoals(p,h,a){
+  const top=[];p.mat.forEach((r,i)=>r.forEach((v,j)=>top.push([i,j,v])));top.sort((x,y)=>y[2]-x[2]);
+  const mx=top[0][2];let hm='<div class="hd"></div>'+[0,1,2,3,4,5].map(j=>`<div class="hd">${j}</div>`).join('');
+  for(let i=0;i<=5;i++){hm+=`<div class="hd">${i}</div>`;for(let j=0;j<=5;j++){const v=p.mat[i][j],k=v/mx;hm+=`<div style="background:color-mix(in srgb,var(--grass) ${Math.round(k*100)}%,transparent);color:${k>.55?'#fff':'inherit'}" title="${i}-${j}: ${pct(v)}">${(v*100).toFixed(1)}</div>`}}
+  $('#detA').innerHTML=`<h3>Probabilidad de cada marcador</h3><p class="note" style="margin:0 0 10px">Filas: goles de ${esc(h)}. Columnas: goles de ${esc(a)}. Valores en %.</p><div class="hm">${hm}</div>`;
+  const row=(n,v)=>`<li>${n}<span class="num">${pct(v)}</span><span class="meter"><i style="width:${v*100}%"></i></span></li>`;
+  $('#detB').innerHTML=`<h3>Marcadores más probables</h3><ul class="rows">${top.slice(0,5).map(([i,j,v])=>row(`${esc(h)} ${i} – ${j} ${esc(a)}`,v)).join('')}</ul>
+   <h3 style="margin-top:22px">Otros mercados</h3><ul class="rows">${row('Más de 2.5 goles',p.o25)}${row('Ambos marcan',p.btts)}${row(`${esc(h)} no recibe gol`,p.csH)}${row(`${esc(a)} no recibe gol`,p.csA)}</ul>`;
+}
+function detPoints(p,h,a){
+  const mg=p.lh-p.la,tot=p.lh+p.la,line=Math.round(mg*2)/2,fav=mg>=0?h:a;
+  $('#detA').innerHTML=`<h3>Distribución del margen</h3><p class="note" style="margin:0 0 10px">Diferencia de puntos (local − visitante). A la derecha del 0 gana ${esc(h)}.</p><div class="fig" id="mf"><svg id="ms" role="img" aria-label="Curva de probabilidad del margen de puntos"></svg></div>`;
+  const row=(n,v)=>`<li>${n}<span class="num">${pct(v)}</span><span class="meter"><i style="width:${v*100}%"></i></span></li>`;
+  const pBig=1-Phi((10-Math.abs(mg))/p.sd);
+  $('#detB').innerHTML=`<h3>Lectura del partido</h3><ul class="rows">
+   <li>Margen esperado<span class="num">${fav?esc(fav):''} por ${Math.abs(mg).toFixed(1)}</span></li>
+   <li>Total esperado<span class="num">${tot.toFixed(1)} pts</span></li>
+   <li>Hándicap justo<span class="num">${esc(h)} ${line>0?'−':'+'}${Math.abs(line).toFixed(1)}</span></li>
+   <li>Desviación típica del margen<span class="num">±${p.sd.toFixed(1)}</span></li></ul>
+   <h3 style="margin-top:22px">Probabilidades</h3><ul class="rows">${row(`${esc(fav)} gana por más de 10`,pBig)}${row(`${esc(fav)} gana por 1 a 10`,Math.max(Math.max(p.pH,p.pA)-pBig,0))}${row(`Gana el no favorito`,Math.min(p.pH,p.pA))}</ul>`;
+  const s=$('#ms'),draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const sd=p.sd,lo=mg-3.2*sd,hi=mg+3.2*sd,X=v=>(v-lo)/(hi-lo)*W,pd=v=>Math.exp(-((v-mg)**2)/(2*sd*sd)),Y=v=>H-24-pd(v)*(H-44);
+    let pts=[];for(let k=0;k<=120;k++){const v=lo+(hi-lo)*k/120;pts.push([X(v),Y(v),v])}
+    const area=f=>{const q=pts.filter(f);return q.length?`M${q[0][0]},${H-24}`+q.map(([x,y])=>`L${x},${y}`).join('')+`L${q[q.length-1][0]},${H-24}Z`:''};
+    const z=Math.min(Math.max(X(0),0),W),ticks=W<520?[-20,0,20]:[-30,-20,-10,0,10,20,30];
+    s.innerHTML=`<path d="${area(t=>t[2]>=0)}" fill="#1d7a3e" opacity=".75"/><path d="${area(t=>t[2]<=0)}" fill="#c2412d" opacity=".55"/>
+     <path d="M${pts.map(([x,y])=>`${x},${y}`).join('L')}" fill="none" stroke="currentColor" stroke-width="2"/>
+     <line x1="${z}" x2="${z}" y1="10" y2="${H-24}" stroke="currentColor" stroke-dasharray="4 4"/>
+     ${ticks.filter(t=>t>lo&&t<hi).map(t=>`<text x="${X(t)}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor" opacity=".7">${t>0?'+':''}${t}</text>`).join('')}`};
+  if(window.__ro)window.__ro.disconnect();window.__ro=new ResizeObserver(draw);window.__ro.observe(s);draw();
+}
+
+// ---------- eventos ----------
+const msg=t=>{$('#msg').textContent=t};
+let undo=null;
+document.querySelectorAll('input[name=sp]').forEach(r=>r.addEventListener('change',e=>{S.sp=e.target.value;undo=null;$('#undo').hidden=true;msg('');render()}));
+$('#selH').addEventListener('change',e=>{const s=S.sel[S.sp];if(e.target.value===s[1])s[1]=s[0];s[0]=e.target.value;render()});
+$('#selA').addEventListener('change',e=>{const s=S.sel[S.sp];if(e.target.value===s[0])s[0]=s[1];s[1]=e.target.value;render()});
+$('#swap').addEventListener('click',()=>{S.sel[S.sp].reverse();render()});
+$('#neutral').addEventListener('change',e=>{S.neutral=e.target.checked;render()});
+$('#addF').addEventListener('submit',e=>{e.preventDefault();
+  const h=$('#fH').value.trim(),a=$('#fA').value.trim(),hs=+$('#fHS').value,as=+$('#fAS').value;
+  if(!h||!a||h.toLowerCase()===a.toLowerCase())return msg('Los dos equipos deben ser distintos.');
+  if(!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0)return msg('Los marcadores deben ser números enteros.');
+  ms().push({h,a,hs,as});msg(`Añadido: ${h} ${hs} – ${as} ${a}.`);$('#fHS').value=$('#fAS').value='';$('#fH').focus();render()});
+$('#mt').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del,[x]=ms().splice(i,1);undo={i,x,sp:S.sp};$('#undo').hidden=false;msg(`Borrado: ${x.h} ${x.hs} – ${x.as} ${x.a}.`);render()});
+$('#undo').addEventListener('click',()=>{if(!undo)return;S.data[undo.sp].splice(undo.i,0,undo.x);undo=null;$('#undo').hidden=true;msg('Borrado deshecho.');render()});
+$('#reset').addEventListener('click',()=>{S.data[S.sp]=sample()[S.sp];S.sampleOn[S.sp]=true;msg('Datos de ejemplo restaurados.');render()});
+$('#clear').addEventListener('click',()=>{if($('#clear').dataset.c!=='1'){$('#clear').dataset.c='1';$('#clear').textContent='¿Seguro? Pulsa otra vez';return}
+  $('#clear').dataset.c='';$('#clear').textContent='Vaciar';S.data[S.sp]=[];S.sampleOn[S.sp]=false;msg('Lista vaciada.');render()});
+function parse(t){const out=[];let bad=0;t.split(/\r?\n/).forEach(l=>{if(!l.trim())return;const c=l.split(/[,;\t]/).map(s=>s.trim());
+  const hs=+c[2],as=+c[3];if(c.length<4||!c[0]||!c[1]||!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0){bad++;return}out.push({h:c[0],a:c[1],hs,as})});return{out,bad}}
+function imp(rep){const{out,bad}=parse($('#csv').value);if(!out.length)return msg('No se encontró ninguna línea válida.');
+  if(rep){S.data[S.sp]=out;}else S.data[S.sp].push(...out);S.sampleOn[S.sp]=false;msg(`Importados ${out.length} partidos${bad?`, ${bad} líneas ignoradas`:''}.`);render()}
+$('#impAdd').addEventListener('click',()=>imp(false));$('#impRep').addEventListener('click',()=>imp(true));
+$('#exp').addEventListener('click',async()=>{const t=ms().map(x=>[x.h,x.a,x.hs,x.as].join(',')).join('\n');$('#csv').value=t;
+  try{await navigator.clipboard.writeText(t);msg('Datos copiados al portapapeles.')}catch(e){$('#csv').select();msg('Datos puestos en el cuadro de texto; cópialos desde ahí.')}});
+render();
+}
+</script>
+</body>
+</html>

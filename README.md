@@ -71,3 +71,17 @@ python3 -m http.server 8000
 - Responsive con menú hamburguesa en móvil.
 - Accesibilidad: skip link, `aria-*` en menú y formulario, foco visible,
   y respeto a `prefers-reduced-motion`.
+
+---
+
+# Pronóstico de partidos (`pronosticos/index.html`)
+
+App de una sola página (sin dependencias) que estima resultados deportivos a partir de
+partidos anteriores:
+
+- **Fútbol (goles):** modelo de Poisson con fuerza de ataque/defensa por equipo y ventaja de local.
+  Muestra 1·X·2, matriz de marcadores, marcadores más probables, más de 2.5 y ambos marcan.
+- **Baloncesto (puntos):** ratings ofensivos/defensivos y margen con distribución normal.
+- Los partidos recientes pesan más; se pueden añadir, borrar o importar en CSV
+  (`Local,Visitante,MarcadorL,MarcadorV`). Los datos se guardan en el navegador.
+- Incluye clasificación y una prueba hacia adelante del acierto del modelo.
